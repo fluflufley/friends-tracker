@@ -25,6 +25,7 @@ Do not skip step 6. The rules are what keep your notes private.
 - Anyone with a Google account could sign in to your site, but they would get their own empty list, never yours. To allow only yourself, change `isOwner` in the rules to also require `request.auth.token.email == 'you@gmail.com'`.
 - "Met" and "Spoke" are separate. Logging a meeting does not change when you last spoke.
 - A friend can have up to 20 tags. Choosing more than one tag above the list shows friends who have all of them.
+- Pinned friends stay above everyone else, whichever way the list is sorted.
 - Add `?demo` to the address to see sample friends without signing in.
 
 ## Run it on your computer

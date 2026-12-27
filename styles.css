@@ -83,6 +83,15 @@ header { display: flex; justify-content: space-between; align-items: center; gap
   display: block; width: 100%; min-height: 0; padding: 0; border: 0; background: none;
   text-align: left; border-radius: 0.25rem;
 }
+.who { display: flex; align-items: flex-start; gap: 0.5rem; }
+.who .open { flex: 1; width: 0; }
+.pin {
+  flex: none; display: grid; place-items: center; width: 2.75rem; padding: 0; margin: -0.4375rem -0.625rem 0 0;
+  border-color: transparent; background: none; color: var(--soft);
+}
+.pin path { fill: none; }
+.pin[aria-pressed="true"] { color: var(--ink); }
+.pin[aria-pressed="true"] path { fill: currentColor; }
 .open strong { display: block; font-size: 1.5rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .open:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .open span {

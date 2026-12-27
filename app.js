@@ -15,6 +15,10 @@ const KINDS = {
   lastSpoke: { cls: "spoke", label: "Spoke", button: "Spoke today" },
 };
 
+const PIN_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M8 3h8l-1 7 3 4H6l3-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+  <path d="M12 14v7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>`;
+
 let store;
 let friends = [];
 let openId = null;       // friend shown in the sheet
@@ -42,6 +46,14 @@ function makeRow(id) {
   const name = el("strong", { dir: "auto" });
   const note = el("span", { dir: "auto" });
   const open = el("button", { className: "open", onclick: () => openSheet(id) }, name, note);
+  const pin = el("button", {
+    className: "pin",
+    onclick() {
+      const f = friends.find((x) => x.id === id);
+      save(store.update(id, { pinned: !f.pinned }));
+    },
+  });
+  pin.innerHTML = PIN_ICON;
   const tags = el("ul", { className: "tags", ariaLabel: "Tags" });
   const track = el("div", { className: "track", ariaHidden: "true" });
   for (const [days] of TICKS) {
@@ -65,12 +77,15 @@ function makeRow(id) {
     );
     parts[field] = { mark, when, button };
   }
-  const node = el("li", { className: "friend" }, el("div", {}, open, tags), el("div", {}, track, contacts));
-  return { node, name, note, tags, track, parts };
+  const node = el("li", { className: "friend" }, el("div", {}, el("div", { className: "who" }, open, pin), tags), el("div", {}, track, contacts));
+  return { node, name, note, pin, tags, track, parts };
 }
 
 function fillRow(row, f) {
   row.name.textContent = f.name;
+  row.pin.ariaPressed = String(f.pinned);
+  row.pin.ariaLabel = `Pin ${f.name} to the top`;
+  row.pin.title = f.pinned ? "Unpin" : "Pin to the top";
   const latest = sortedNotes(f)[0];
   row.note.textContent = latest ? latest[1].text : "";
   row.note.hidden = !latest;
@@ -100,6 +115,7 @@ function visibleFriends() {
       [...activeTags].every((t) => f.tags.includes(t)) &&
       [f.name, ...f.tags, ...Object.values(f.notes).map((n) => n.text)].some((t) => t.toLocaleLowerCase().includes(q)))
     .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       if (by === "name") return byName(a, b);
       // Oldest first; friends with no date yet come before everyone.
       const x = a[by] ?? "", y = b[by] ?? "";
@@ -414,7 +430,7 @@ function onUser(user) {
   $("sign-out").hidden = isDemo;
   stopWatching = store.watch(
     (next) => {
-      friends = next.map((f) => ({ ...f, tags: f.tags ?? [] }));
+      friends = next.map((f) => ({ ...f, tags: f.tags ?? [], pinned: f.pinned ?? false }));
       render();
       openAdded();
     },
