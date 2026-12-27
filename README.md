@@ -28,6 +28,13 @@ Do not skip step 6. The rules are what keep your notes private.
 - Pinned friends stay above everyone else, whichever way the list is sorted. To do the opposite, for example for someone who lives far away, open the friend and set **Place in the list** to **Bottom**.
 - Add `?demo` to the address to see sample friends without signing in.
 
+## Install it on your phone
+
+- **iPhone:** open the site in Safari, tap Share, then **Add to Home Screen**.
+- **Android:** open the site in Chrome, open the menu, then **Add to Home screen** or **Install app**.
+
+It needs an internet connection to load and save.
+
 ## Run it on your computer
 
 Browsers won't load the app by double-clicking `index.html`. In this folder, run `python3 -m http.server 8000`, then open http://localhost:8000/?demo. To sign in there, `localhost` must be in the authorized domains too.
@@ -40,5 +47,6 @@ Browsers won't load the app by double-clicking `index.html`. In this folder, run
 | `app.js` | List, friend panel, sign-in screen |
 | `store.js` | Reading and writing Firebase, plus the sample data |
 | `dates.js` | "3 weeks ago" and positions on the line |
+| `manifest.webmanifest`, `icons/` | Name and icon when installed on a phone |
 | `firebase-config.js` | Your Firebase project's details |
 | `firestore.rules` | Who can read and write (publish this in Firebase) |
