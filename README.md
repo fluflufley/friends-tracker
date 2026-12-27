@@ -47,6 +47,7 @@ Browsers won't load the app by double-clicking `index.html`. In this folder, run
 | `app.js` | List, friend panel, sign-in screen |
 | `store.js` | Reading and writing Firebase, plus the sample data |
 | `dates.js` | "3 weeks ago" and positions on the line |
+| `sw.js` | Makes sure the newest version loads |
 | `manifest.webmanifest`, `icons/` | Name and icon when installed on a phone |
 | `firebase-config.js` | Your Firebase project's details |
 | `firestore.rules` | Who can read and write (publish this in Firebase) |
