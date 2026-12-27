@@ -91,7 +91,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 }
 .pin path { fill: none; }
 .pin[aria-pressed="true"] { color: var(--ink); }
-.pin[aria-pressed="true"] path { fill: currentColor; }
+.pin[aria-pressed="true"] path[stroke-width="1.75"] { fill: currentColor; }
 .open strong { display: block; font-size: 1.5rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .open:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .open span {
@@ -152,6 +152,10 @@ dialog::backdrop { background: rgb(20 26 61 / 0.55); }
 .dates .met { color: var(--met); }
 .dates .spoke { color: var(--spoke); }
 .dates input { width: 100%; color: var(--ink); font-weight: 400; margin-top: 0.25rem; }
+#place { display: flex; flex-wrap: wrap; column-gap: 1.25rem; margin: 1.5rem 0 0; padding: 0; border: 0; }
+#place legend { padding: 0; font-size: 1.125rem; font-weight: 500; }
+#place label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
+#place input { min-height: 0; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; accent-color: var(--spoke); }
 dialog h2 { margin: 1.75rem 0 0.5rem; }
 #note-form button { margin-top: 0.5rem; }
 #notes { margin: 1rem 0 2rem; }

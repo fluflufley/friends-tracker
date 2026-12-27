@@ -1,10 +1,10 @@
 // Where friends are kept. Both stores offer the same methods, so app.js
 // does not care whether it is talking to Firebase or to sample data.
 //
-// Friend: { id, name, lastMet, lastSpoke, notes, tags, pinned }
+// Friend: { id, name, lastMet, lastSpoke, notes, tags, pinned, atBottom }
 //   lastMet / lastSpoke: "YYYY-MM-DD" or null
 //   tags: [string], missing on friends saved before tags existed
-//   pinned: true or false, missing until first pinned
+//   pinned, atBottom: true or false, missing until first set; never both true
 //   notes: { [noteId]: { text, created } }, created in milliseconds
 import { firebaseConfig } from "./firebase-config.js";
 import { shiftDay } from "./dates.js";

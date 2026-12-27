@@ -19,6 +19,9 @@ const PIN_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="t
   <path d="M8 3h8l-1 7 3 4H6l3-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
   <path d="M12 14v7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>`;
 
+const BOTTOM_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 let store;
 let friends = [];
 let openId = null;       // friend shown in the sheet
@@ -50,10 +53,9 @@ function makeRow(id) {
     className: "pin",
     onclick() {
       const f = friends.find((x) => x.id === id);
-      save(store.update(id, { pinned: !f.pinned }));
+      setPlace(f, placeOf(f) === "normal" ? "top" : "normal");
     },
   });
-  pin.innerHTML = PIN_ICON;
   const tags = el("ul", { className: "tags", ariaLabel: "Tags" });
   const track = el("div", { className: "track", ariaHidden: "true" });
   for (const [days] of TICKS) {
@@ -83,9 +85,11 @@ function makeRow(id) {
 
 function fillRow(row, f) {
   row.name.textContent = f.name;
-  row.pin.ariaPressed = String(f.pinned);
-  row.pin.ariaLabel = `Pin ${f.name} to the top`;
-  row.pin.title = f.pinned ? "Unpin" : "Pin to the top";
+  const place = placeOf(f);
+  row.pin.innerHTML = place === "bottom" ? BOTTOM_ICON : PIN_ICON;
+  row.pin.ariaPressed = String(place !== "normal");
+  row.pin.ariaLabel = place === "bottom" ? `Keep ${f.name} at the bottom` : `Pin ${f.name} to the top`;
+  row.pin.title = { top: "Unpin", normal: "Pin to the top", bottom: "Stop keeping at the bottom" }[place];
   const latest = sortedNotes(f)[0];
   row.note.textContent = latest ? latest[1].text : "";
   row.note.hidden = !latest;
@@ -104,6 +108,16 @@ function fillRow(row, f) {
   }
 }
 
+const PLACES = ["top", "normal", "bottom"];
+const placeOf = (f) => (f.pinned ? "top" : f.atBottom ? "bottom" : "normal");
+
+function setPlace(f, place) {
+  const want = { pinned: place === "top", atBottom: place === "bottom" };
+  // Send only what changes.
+  const changes = Object.fromEntries(Object.entries(want).filter(([k, v]) => f[k] !== v));
+  if (Object.keys(changes).length) save(store.update(f.id, changes));
+}
+
 const sortedNotes = (f) => Object.entries(f.notes).sort((a, b) => b[1].created - a[1].created);
 
 function visibleFriends() {
@@ -115,7 +129,8 @@ function visibleFriends() {
       [...activeTags].every((t) => f.tags.includes(t)) &&
       [f.name, ...f.tags, ...Object.values(f.notes).map((n) => n.text)].some((t) => t.toLocaleLowerCase().includes(q)))
     .sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      const place = PLACES.indexOf(placeOf(a)) - PLACES.indexOf(placeOf(b));
+      if (place) return place;
       if (by === "name") return byName(a, b);
       // Oldest first; friends with no date yet come before everyone.
       const x = a[by] ?? "", y = b[by] ?? "";
@@ -212,12 +227,15 @@ function renderSheet(force = false) {
   set($("sheet-name"), f.name);
   set($("sheet-lastMet"), f.lastMet ?? "");
   set($("sheet-lastSpoke"), f.lastSpoke ?? "");
+  $("place").querySelector(`[value="${placeOf(f)}"]`).checked = true;
   renderTags(f);
   if (!editingNote || !f.notes[editingNote]) {
     editingNote = null;
     renderNotes(f);
   }
 }
+
+$("place").onchange = (e) => setPlace(friends.find((f) => f.id === openId), e.target.value);
 
 function renderTags(f) {
   $("tags").replaceChildren(...f.tags.map((t) =>
@@ -430,7 +448,7 @@ function onUser(user) {
   $("sign-out").hidden = isDemo;
   stopWatching = store.watch(
     (next) => {
-      friends = next.map((f) => ({ ...f, tags: f.tags ?? [], pinned: f.pinned ?? false }));
+      friends = next.map((f) => ({ ...f, tags: f.tags ?? [], pinned: f.pinned ?? false, atBottom: f.atBottom ?? false }));
       render();
       openAdded();
     },

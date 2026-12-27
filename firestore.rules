@@ -16,14 +16,15 @@ service cloud.firestore {
     }
 
     function validFriend(d) {
-      return d.keys().hasOnly(['name', 'lastMet', 'lastSpoke', 'notes', 'tags', 'pinned'])
-        && d.keys().hasAll(['name', 'lastMet', 'lastSpoke', 'notes'])
+      // Extra fields are allowed, so new features don't need new rules.
+      return d.keys().hasAll(['name', 'lastMet', 'lastSpoke', 'notes'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80
         && validDay(d.lastMet)
         && validDay(d.lastSpoke)
         && d.notes is map
         && (!('tags' in d) || (d.tags is list && d.tags.size() <= 20))
-        && (!('pinned' in d) || d.pinned is bool);
+        && (!('pinned' in d) || d.pinned is bool)
+        && (!('atBottom' in d) || d.atBottom is bool);
     }
 
     function validDay(v) {
