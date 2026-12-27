@@ -27,6 +27,7 @@ Do not skip step 6. The rules are what keep your notes private.
 - A friend can have up to 20 tags. Choosing more than one tag above the list shows friends who have all of them.
 - Pinned friends stay above everyone else, whichever way the list is sorted. To do the opposite, for example for someone who lives far away, open the friend and set **Place in the list** to **Bottom**.
 - The menu at the top right shows the time since as text, a line, or both. Each device remembers its own choice.
+- On a phone, tap the "Met" or "Spoke" box beside a friend to log it for today. To pin someone or read their notes, tap their name.
 - Add `?demo` to the address to see sample friends without signing in.
 
 ## Install it on your phone

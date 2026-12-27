@@ -68,9 +68,7 @@ function makeRow(id) {
   for (const [field, kind] of Object.entries(KINDS)) {
     const mark = el("i", { className: `mark ${kind.cls}` });
     const when = el("p", { className: "when" });
-    const button = el("button", { onclick: () => logToday(id, field) },
-      el("span", { className: "long", textContent: kind.button }),
-      el("span", { className: "short", textContent: "Today" }));
+    const button = el("button", { onclick: () => logToday(id, field) }, el("span", { textContent: kind.button }));
     track.append(mark);
     contacts.append(
       el("div", { className: `contact ${kind.cls}` },
