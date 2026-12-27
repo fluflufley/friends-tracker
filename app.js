@@ -68,7 +68,9 @@ function makeRow(id) {
   for (const [field, kind] of Object.entries(KINDS)) {
     const mark = el("i", { className: `mark ${kind.cls}` });
     const when = el("p", { className: "when" });
-    const button = el("button", { textContent: kind.button, onclick: () => logToday(id, field) });
+    const button = el("button", { onclick: () => logToday(id, field) },
+      el("span", { className: "long", textContent: kind.button }),
+      el("span", { className: "short", textContent: "Today" }));
     track.append(mark);
     contacts.append(
       el("div", { className: `contact ${kind.cls}` },
@@ -368,6 +370,19 @@ function openAdded() {
 }
 $("search").oninput = render;
 $("sort").onchange = render;
+
+// How to show the time since: "both", "text" or "line". Remembered per device.
+function setView(view) {
+  document.body.dataset.view = view;
+  $("view").value = view;
+  try { localStorage.setItem("view", view); } catch { /* storage is off: applies until reload */ }
+}
+$("view").onchange = (e) => setView(e.target.value);
+{
+  let saved;
+  try { saved = localStorage.getItem("view"); } catch { /* storage is off */ }
+  setView(["both", "text", "line"].includes(saved) ? saved : "both");
+}
 
 // "3 days ago" goes stale if the page stays open overnight.
 let renderedOn = today();

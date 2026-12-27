@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <main id="welcome" class="welcome" hidden>
@@ -30,7 +30,13 @@
   <div id="tracker" hidden>
     <header>
       <h1>Friends</h1>
-      <div class="account"><span id="who"></span><button id="sign-out" class="quiet">Sign out</button></div>
+      <div class="account"><span id="who"></span>
+        <select id="view" aria-label="Show time since as">
+          <option value="both">Text and line</option>
+          <option value="text">Text only</option>
+          <option value="line">Line only</option>
+        </select>
+        <button id="sign-out" class="quiet">Sign out</button></div>
     </header>
 
     <main>
@@ -100,6 +106,6 @@
   <div id="toast" role="status" hidden><span></span><button class="quiet">Undo</button></div>
 
   <script>navigator.serviceWorker?.register("sw.js");</script>
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>
