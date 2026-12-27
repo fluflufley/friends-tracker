@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each signed-in person can reach only their own list.
+    match /users/{uid}/friends/{friendId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validFriend(request.resource.data);
+    }
+
+    // Any path not matched above is denied.
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validFriend(d) {
+      return d.keys().hasOnly(['name', 'lastMet', 'lastSpoke', 'notes', 'tags'])
+        && d.keys().hasAll(['name', 'lastMet', 'lastSpoke', 'notes'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && validDay(d.lastMet)
+        && validDay(d.lastSpoke)
+        && d.notes is map
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 20));
+    }
+
+    function validDay(v) {
+      return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+  }
+}

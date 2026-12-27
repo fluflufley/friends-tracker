@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Friend tracker</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="welcome" class="welcome" hidden>
+    <h1>When did you last see them?</h1>
+    <p id="welcome-text"></p>
+    <div class="welcome-actions">
+      <button id="sign-in" class="primary" hidden>Sign in with Google</button>
+      <a id="try-demo" class="button" href="?demo" hidden>Try it with sample friends</a>
+    </div>
+    <p id="welcome-error" class="error" role="alert"></p>
+  </main>
+
+  <div id="tracker" hidden>
+    <header>
+      <h1>Friends</h1>
+      <div class="account"><span id="who"></span><button id="sign-out" class="quiet">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="tools">
+        <form id="add-form">
+          <input id="add-name" aria-label="New friend's name" placeholder="Friend's name" maxlength="80" dir="auto" autocomplete="off" required>
+          <button class="primary">Add friend</button>
+        </form>
+        <div class="finders">
+          <input id="search" type="search" aria-label="Search names, tags and notes" placeholder="Search" dir="auto">
+          <select id="sort" aria-label="Sort by">
+            <option value="lastMet">Longest since met</option>
+            <option value="lastSpoke">Longest since spoke</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="tag-filter" class="tag-filter" role="group" aria-label="Show friends tagged" hidden></div>
+
+      <p id="list-error" class="error" role="alert"></p>
+      <p id="empty" class="empty" hidden></p>
+      <div id="scale" class="scale" aria-hidden="true"><div></div></div>
+      <ul id="list"></ul>
+    </main>
+  </div>
+
+  <dialog id="sheet" aria-labelledby="sheet-name-label">
+    <div class="sheet-top">
+      <label id="sheet-name-label" for="sheet-name">Name</label>
+      <button id="sheet-close" class="quiet">Close</button>
+    </div>
+    <input id="sheet-name" class="sheet-name" maxlength="80" dir="auto" autocomplete="off">
+
+    <div class="dates">
+      <label class="met">Last met <input id="sheet-lastMet" type="date" min="1900-01-01"></label>
+      <label class="spoke">Last spoke <input id="sheet-lastSpoke" type="date" min="1900-01-01"></label>
+    </div>
+    <p id="date-error" class="error" role="alert"></p>
+
+    <h2 id="tags-label">Tags</h2>
+    <ul id="tags" class="tags" aria-labelledby="tags-label"></ul>
+    <form id="tag-form">
+      <input id="tag-text" aria-label="New tag" placeholder="School, work, climbing" maxlength="30" dir="auto" autocomplete="off" list="known-tags" required>
+      <button>Add tag</button>
+      <datalist id="known-tags"></datalist>
+    </form>
+
+    <h2>Notes</h2>
+    <form id="note-form">
+      <textarea id="note-text" aria-label="New note" rows="3" maxlength="2000" dir="auto" placeholder="Something to remember for next time" required></textarea>
+      <button class="primary">Add note</button>
+    </form>
+    <ul id="notes"></ul>
+
+    <button id="remove" class="danger">Remove friend</button>
+    <div id="sheet-toast-slot"></div>
+  </dialog>
+
+  <div id="toast" role="status" hidden><span></span><button class="quiet">Undo</button></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+import { firebaseStore, demoStore, isConfigured } from "./store.js";
+import { today, daysSince, ago, longDate, drift } from "./dates.js";
+
+const $ = (id) => document.getElementById(id);
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const isDemo = new URLSearchParams(location.search).has("demo");
+const TICKS = [[0, "Today"], [7, "Week"], [30, "Month"], [90, "3 mo"], [365, "Year+"]];
+const KINDS = {
+  lastMet: { cls: "met", label: "Met", button: "Met today" },
+  lastSpoke: { cls: "spoke", label: "Spoke", button: "Spoke today" },
+};
+
+let store;
+let friends = [];
+let openId = null;       // friend shown in the sheet
+let openWhenAdded = null; // new friend whose sheet opens once the store reports them
+let editingNote = null;  // note being edited in the sheet
+let stopWatching = null;
+const activeTags = new Set(); // tags the list is filtered by
+const rows = new Map();
+
+/* ---------- Saving ---------- */
+
+function failed(err) {
+  console.error(err);
+  showToast(
+    err.code === "permission-denied"
+      ? "Not saved. Check that firestore.rules is published in Firebase."
+      : "Not saved. Check your connection and try again.",
+  );
+}
+const save = (promise) => promise.catch(failed);
+
+/* ---------- Friend list ---------- */
+
+function makeRow(id) {
+  const name = el("strong", { dir: "auto" });
+  const note = el("span", { dir: "auto" });
+  const open = el("button", { className: "open", onclick: () => openSheet(id) }, name, note);
+  const tags = el("ul", { className: "tags", ariaLabel: "Tags" });
+  const track = el("div", { className: "track", ariaHidden: "true" });
+  for (const [days] of TICKS) {
+    const tick = el("i", { className: "tick" });
+    tick.style.left = `${drift(days) * 100}%`;
+    track.append(tick);
+  }
+  const contacts = el("div", { className: "contacts" });
+  const parts = {};
+  for (const [field, kind] of Object.entries(KINDS)) {
+    const mark = el("i", { className: `mark ${kind.cls}` });
+    const when = el("p", { className: "when" });
+    const button = el("button", { textContent: kind.button, onclick: () => logToday(id, field) });
+    track.append(mark);
+    contacts.append(
+      el("div", { className: `contact ${kind.cls}` },
+        el("div", {},
+          el("p", { className: "label" }, el("i", { className: "key" }), kind.label),
+          when),
+        button),
+    );
+    parts[field] = { mark, when, button };
+  }
+  const node = el("li", { className: "friend" }, el("div", {}, open, tags), el("div", {}, track, contacts));
+  return { node, name, note, tags, track, parts };
+}
+
+function fillRow(row, f) {
+  row.name.textContent = f.name;
+  const latest = sortedNotes(f)[0];
+  row.note.textContent = latest ? latest[1].text : "";
+  row.note.hidden = !latest;
+  row.tags.replaceChildren(...f.tags.map((t) => el("li", { dir: "auto", textContent: t })));
+  row.track.classList.toggle("together", !!f.lastMet && f.lastMet === f.lastSpoke);
+  for (const [field, { mark, when, button }] of Object.entries(row.parts)) {
+    const day = f[field];
+    mark.hidden = !day;
+    if (day) mark.style.left = `${drift(daysSince(day)) * 100}%`;
+    when.textContent = ago(day);
+    when.title = day ? longDate(day) : "";
+    when.classList.toggle("none", !day);
+    button.ariaLabel = `${KINDS[field].button}: ${f.name}`;
+    button.disabled = false;
+    button.style.visibility = day === today() ? "hidden" : "";
+  }
+}
+
+const sortedNotes = (f) => Object.entries(f.notes).sort((a, b) => b[1].created - a[1].created);
+
+function visibleFriends() {
+  const q = $("search").value.trim().toLocaleLowerCase();
+  const by = $("sort").value;
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  return friends
+    .filter((f) =>
+      [...activeTags].every((t) => f.tags.includes(t)) &&
+      [f.name, ...f.tags, ...Object.values(f.notes).map((n) => n.text)].some((t) => t.toLocaleLowerCase().includes(q)))
+    .sort((a, b) => {
+      if (by === "name") return byName(a, b);
+      // Oldest first; friends with no date yet come before everyone.
+      const x = a[by] ?? "", y = b[by] ?? "";
+      return x < y ? -1 : x > y ? 1 : byName(a, b);
+    });
+}
+
+const allTags = () => [...new Set(friends.flatMap((f) => f.tags))].sort((a, b) => a.localeCompare(b));
+
+function renderTagFilter() {
+  const tags = allTags();
+  for (const t of activeTags) if (!tags.includes(t)) activeTags.delete(t);
+  const focused = document.activeElement?.dataset.tag;
+  $("tag-filter").hidden = !tags.length;
+  $("tag-filter").replaceChildren(...tags.map((t) => {
+    const button = el("button", {
+      textContent: t, dir: "auto", ariaPressed: String(activeTags.has(t)),
+      onclick() {
+        if (!activeTags.delete(t)) activeTags.add(t);
+        render();
+      },
+    });
+    button.dataset.tag = t;
+    return button;
+  }));
+  if (focused) [...$("tag-filter").children].find((b) => b.dataset.tag === focused)?.focus();
+  $("known-tags").replaceChildren(...tags.map((t) => el("option", { value: t })));
+}
+
+function render() {
+  renderTagFilter();
+  const shown = visibleFriends();
+  const focused = document.activeElement;
+  const ids = new Set(shown.map((f) => f.id));
+  for (const [id, row] of rows) {
+    if (!ids.has(id)) {
+      row.node.remove();
+      rows.delete(id);
+    }
+  }
+  shown.forEach((f, i) => {
+    if (!rows.has(f.id)) rows.set(f.id, makeRow(f.id));
+    const row = rows.get(f.id);
+    fillRow(row, f);
+    if ($("list").children[i] !== row.node) $("list").insertBefore(row.node, $("list").children[i] ?? null);
+  });
+  // Moving a row drops keyboard focus, so put it back.
+  if (focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
+
+  $("scale").hidden = !shown.length;
+  $("empty").hidden = !!shown.length;
+  $("empty").textContent = friends.length
+    ? "No friends match. Try another search or turn off a tag."
+    : "Add your first friend above, then set when you last met and spoke.";
+  renderSheet();
+}
+
+function logToday(id, field) {
+  const f = friends.find((x) => x.id === id);
+  const before = f[field];
+  save(store.update(id, { [field]: today() }));
+  showToast(
+    `${field === "lastMet" ? "Met" : "Spoke with"} ${f.name} today`,
+    () => save(store.update(id, { [field]: before })),
+  );
+}
+
+/* ---------- Friend sheet ---------- */
+
+function openSheet(id) {
+  openId = id;
+  editingNote = null;
+  $("note-text").value = "";
+  $("tag-text").value = "";
+  $("date-error").textContent = "";
+  $("sheet-lastMet").max = $("sheet-lastSpoke").max = today();
+  renderSheet(true);
+  $("sheet").showModal();
+  $("sheet").scrollTop = 0;
+  $("sheet-close").focus();
+}
+
+function renderSheet(force = false) {
+  if (!openId) return;
+  const f = friends.find((x) => x.id === openId);
+  if (!f) {
+    $("sheet").close(); // removed here or on another device
+    return;
+  }
+  // Leave a field alone while it is being typed in.
+  const set = (input, value) => {
+    if (force || document.activeElement !== input) input.value = value;
+  };
+  set($("sheet-name"), f.name);
+  set($("sheet-lastMet"), f.lastMet ?? "");
+  set($("sheet-lastSpoke"), f.lastSpoke ?? "");
+  renderTags(f);
+  if (!editingNote || !f.notes[editingNote]) {
+    editingNote = null;
+    renderNotes(f);
+  }
+}
+
+function renderTags(f) {
+  $("tags").replaceChildren(...f.tags.map((t) =>
+    el("li", {}, el("span", { dir: "auto", textContent: t }),
+      el("button", {
+        className: "quiet", textContent: "×", ariaLabel: `Remove tag ${t}`,
+        onclick() {
+          save(store.update(f.id, { tags: f.tags.filter((x) => x !== t) }));
+          $("tag-text").focus();
+        },
+      }))));
+}
+
+$("tag-form").onsubmit = (e) => {
+  e.preventDefault();
+  const typed = $("tag-text").value.trim();
+  $("tag-text").value = "";
+  if (!typed) return;
+  const f = friends.find((x) => x.id === openId);
+  // Reuse the existing spelling, so "work" and "Work" stay one tag.
+  const same = (t) => t.toLocaleLowerCase() === typed.toLocaleLowerCase();
+  if (f.tags.some(same)) return;
+  if (f.tags.length >= 20) return showToast("A friend can have up to 20 tags. Remove one first.");
+  save(store.update(f.id, { tags: [...f.tags, allTags().find(same) ?? typed] }));
+};
+
+function renderNotes(f) {
+  $("notes").replaceChildren(...sortedNotes(f).map(([noteId, n]) => {
+    if (noteId === editingNote) return noteEditor(f, noteId, n);
+    const created = new Date(n.created);
+    return el("li", { className: "note" },
+      el("p", { dir: "auto", textContent: n.text }),
+      el("div", { className: "note-foot" },
+        el("time", {
+          dateTime: created.toISOString(),
+          textContent: created.toLocaleDateString(undefined, { dateStyle: "medium" }),
+        }),
+        el("button", {
+          className: "quiet", textContent: "Edit",
+          onclick: () => { editingNote = noteId; renderNotes(f); },
+        }),
+        el("button", {
+          className: "quiet", textContent: "Delete",
+          onclick() {
+            save(store.removeNote(f.id, noteId));
+            showToast("Note deleted", () => save(store.saveNote(f.id, noteId, n)));
+          },
+        })));
+  }));
+}
+
+function noteEditor(f, noteId, n) {
+  const area = el("textarea", { value: n.text, rows: 3, maxLength: 2000, dir: "auto", ariaLabel: "Edit note" });
+  const done = () => { editingNote = null; render(); };
+  queueMicrotask(() => area.focus());
+  return el("li", { className: "note" }, area,
+    el("div", { className: "note-foot" },
+      el("button", {
+        className: "quiet", textContent: "Save note",
+        onclick() {
+          const text = area.value.trim();
+          if (text && text !== n.text) save(store.saveNote(f.id, noteId, { ...n, text }));
+          done();
+        },
+      }),
+      el("button", { className: "quiet", textContent: "Cancel", onclick: done })));
+}
+
+$("sheet").addEventListener("close", () => {
+  openId = null;
+  editingNote = null;
+  placeToast();
+});
+$("sheet").addEventListener("click", (e) => {
+  // The backdrop belongs to the dialog element; check the pointer is outside it.
+  if (e.target === $("sheet") && e.clientX < $("sheet").getBoundingClientRect().left) $("sheet").close();
+});
+$("sheet-close").onclick = () => $("sheet").close();
+
+$("sheet-name").onchange = (e) => {
+  const name = e.target.value.trim();
+  if (name) save(store.update(openId, { name }));
+  else e.target.value = friends.find((f) => f.id === openId).name;
+};
+
+for (const field of Object.keys(KINDS)) {
+  $(`sheet-${field}`).onchange = (e) => {
+    const input = e.target;
+    input.max = today();
+    const bad = !input.validity.valid;
+    $("date-error").textContent = bad ? "Pick a real date that is not in the future." : "";
+    if (!bad) save(store.update(openId, { [field]: input.value || null }));
+  };
+}
+
+$("note-form").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("note-text").value.trim();
+  if (!text) return;
+  // Letter first: ids are used inside Firestore field paths.
+  const noteId = "n" + crypto.randomUUID().replaceAll("-", "");
+  save(store.saveNote(openId, noteId, { text, created: Date.now() }));
+  $("note-text").value = "";
+};
+
+$("remove").onclick = () => {
+  const f = friends.find((x) => x.id === openId);
+  if (confirm(`Remove ${f.name} and all their notes? This can't be undone.`)) save(store.remove(f.id));
+};
+
+/* ---------- Adding, searching, sorting ---------- */
+
+$("add-form").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("add-name").value.trim();
+  if (!name) return;
+  $("add-name").value = "";
+  $("search").value = "";
+  activeTags.clear(); // so the new friend is visible
+  const { id, saved } = store.add(name);
+  save(saved);
+  openWhenAdded = id;
+  openAdded();
+};
+function openAdded() {
+  if (!friends.some((f) => f.id === openWhenAdded)) return;
+  const id = openWhenAdded;
+  openWhenAdded = null;
+  if (!$("sheet").open) openSheet(id);
+}
+$("search").oninput = render;
+$("sort").onchange = render;
+
+// "3 days ago" goes stale if the page stays open overnight.
+let renderedOn = today();
+function refreshDay() {
+  if (today() !== renderedOn && !$("tracker").hidden) {
+    renderedOn = today();
+    render();
+  }
+}
+document.addEventListener("visibilitychange", refreshDay);
+setInterval(refreshDay, 60_000);
+
+/* ---------- Toast ---------- */
+
+let toastTimer;
+function placeToast() {
+  // An open dialog covers the page, so the toast has to live inside it.
+  ($("sheet").open ? $("sheet-toast-slot") : document.body).append($("toast"));
+}
+function showToast(text, undo) {
+  const [span, button] = $("toast").children;
+  placeToast();
+  $("toast").hidden = false;
+  span.textContent = text;
+  button.hidden = !undo;
+  button.onclick = () => {
+    $("toast").hidden = true;
+    undo();
+  };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 7000);
+}
+
+/* ---------- Start ---------- */
+
+const SIGN_IN_ERRORS = {
+  "auth/popup-closed-by-user": "",
+  "auth/cancelled-popup-request": "",
+  "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+  "auth/unauthorized-domain": `Add ${location.hostname} in Firebase under Authentication > Settings > Authorized domains.`,
+  "auth/operation-not-allowed": "Turn on Google in Firebase under Authentication > Sign-in method.",
+  "auth/configuration-not-found": "Turn on Google in Firebase under Authentication > Sign-in method.",
+};
+
+function showWelcome(text, { signIn = false, demo = false } = {}) {
+  $("tracker").hidden = true;
+  $("welcome").hidden = false;
+  $("welcome-text").textContent = text;
+  $("sign-in").hidden = !signIn;
+  $("try-demo").hidden = !demo;
+}
+
+function onUser(user) {
+  stopWatching?.();
+  stopWatching = null;
+  // Clear the previous person's data from the page.
+  if ($("sheet").open) $("sheet").close();
+  openId = null;
+  openWhenAdded = null;
+  friends = [];
+  activeTags.clear();
+  renderTagFilter();
+  rows.clear();
+  $("list").replaceChildren();
+  $("toast").hidden = true;
+  $("list-error").textContent = "";
+
+  if (!user) {
+    showWelcome("Keep track of when you last met and spoke with each friend, with notes for next time.", { signIn: true });
+    return;
+  }
+  $("welcome").hidden = true;
+  $("tracker").hidden = false;
+  $("empty").hidden = false;
+  $("empty").textContent = "Loading your friends…";
+  $("scale").hidden = true;
+  $("who").textContent = isDemo ? "Sample data" : user.email;
+  $("sign-out").hidden = isDemo;
+  stopWatching = store.watch(
+    (next) => {
+      friends = next.map((f) => ({ ...f, tags: f.tags ?? [] }));
+      render();
+      openAdded();
+    },
+    (err) => {
+      console.error(err);
+      $("empty").hidden = true;
+      $("list-error").textContent = err.code === "permission-denied"
+        ? "Firebase refused access. Publish the contents of firestore.rules under Firestore > Rules, then reload."
+        : "Couldn't load your friends. Check your connection, then reload.";
+    },
+  );
+}
+
+$("sign-in").onclick = async () => {
+  $("welcome-error").textContent = "";
+  try {
+    await store.signIn();
+  } catch (err) {
+    console.error(err);
+    $("welcome-error").textContent = SIGN_IN_ERRORS[err.code] ?? `Sign-in failed (${err.code ?? err.message}).`;
+  }
+};
+$("sign-out").onclick = () => store.signOut();
+
+for (const [days, label] of TICKS) {
+  const span = el("span", { textContent: label });
+  span.style.left = `${drift(days) * 100}%`;
+  $("scale").firstElementChild.append(span);
+}
+
+if (isDemo) {
+  store = demoStore();
+  store.onUser(onUser);
+} else if (!isConfigured) {
+  showWelcome("Firebase isn't connected yet. Follow the README to fill in firebase-config.js.", { demo: true });
+} else {
+  try {
+    store = await firebaseStore();
+    store.onUser(onUser);
+  } catch (err) {
+    console.error(err);
+    showWelcome("Couldn't reach Firebase. Check your connection and firebase-config.js, then reload.");
+  }
+}
