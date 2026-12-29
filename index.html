@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <main id="welcome" class="welcome" hidden>
@@ -50,6 +50,7 @@
           <select id="sort" aria-label="Sort by">
             <option value="lastSpoke">Longest since spoke</option>
             <option value="lastMet">Longest since met</option>
+            <option value="goal">Furthest past goal</option>
             <option value="name">Name</option>
           </select>
         </div>
@@ -74,6 +75,12 @@
     <div class="dates">
       <label class="met">Last met <input id="sheet-lastMet" type="date" min="1900-01-01"></label>
       <label class="spoke">Last spoke <input id="sheet-lastSpoke" type="date" min="1900-01-01"></label>
+    </div>
+    <div class="dates goals">
+      <label class="met">Meet at least <select id="sheet-meetEvery"></select></label>
+      <label class="spoke">Talk at least <select id="sheet-talkEvery"></select></label>
+      <p id="status-lastMet"></p>
+      <p id="status-lastSpoke"></p>
     </div>
     <p id="date-error" class="error" role="alert"></p>
 
@@ -106,6 +113,6 @@
   <div id="toast" role="status" hidden><span></span><button class="quiet">Undo</button></div>
 
   <script>navigator.serviceWorker?.register("sw.js");</script>
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

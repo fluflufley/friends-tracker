@@ -25,6 +25,7 @@ Do not skip step 6. The rules are what keep your notes private.
 - Anyone with a Google account could sign in to your site, but they would get their own empty list, never yours. To allow only yourself, change `isOwner` in the rules to also require `request.auth.token.email == 'you@gmail.com'`.
 - "Met" and "Spoke" are separate. Logging a meeting does not change when you last spoke.
 - A friend can have up to 20 tags. Choosing more than one tag above the list shows friends who have all of them.
+- Set how often you want to meet or talk with someone in their panel. A flag shows when you are past that, and the **Furthest past goal** order compares time passed with time allowed, so 2 weeks on a weekly goal outranks 2 weeks on a monthly one.
 - Pinned friends stay above everyone else, whichever way the list is sorted. To do the opposite, for example for someone who lives far away, open the friend and set **Place in the list** to **Bottom**.
 - The menu at the top right shows the time since as text, a line, or both. Each device remembers its own choice.
 - On a phone, tap the "Met" or "Spoke" box beside a friend to log it for today. To pin someone or read their notes, tap their name.

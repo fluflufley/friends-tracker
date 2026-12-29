@@ -1,10 +1,11 @@
 // Where friends are kept. Both stores offer the same methods, so app.js
 // does not care whether it is talking to Firebase or to sample data.
 //
-// Friend: { id, name, lastMet, lastSpoke, notes, tags, pinned, atBottom }
+// Friend: { id, name, lastMet, lastSpoke, notes, tags, pinned, atBottom, meetEvery, talkEvery }
 //   lastMet / lastSpoke: "YYYY-MM-DD" or null
 //   tags: [string], missing on friends saved before tags existed
 //   pinned, atBottom: true or false, missing until first set; never both true
+//   meetEvery, talkEvery: most days to let pass, or null/missing for no goal
 //   notes: { [noteId]: { text, created } }, created in milliseconds
 import { firebaseConfig } from "./firebase-config.js";
 import { shiftDay } from "./dates.js";
@@ -51,19 +52,21 @@ export async function firebaseStore() {
 // Sample friends held in memory. Reloading the page resets them.
 export function demoStore() {
   const note = (text, daysAgo) => ({ text, created: Date.now() - daysAgo * 864e5 });
-  const make = (name, met, spoke, notes = [], tags = []) => ({
+  const make = (name, met, spoke, notes = [], tags = [], meetEvery = null, talkEvery = null) => ({
     id: crypto.randomUUID(),
     name,
     tags,
+    meetEvery,
+    talkEvery,
     lastMet: met === null ? null : shiftDay(-met),
     lastSpoke: spoke === null ? null : shiftDay(-spoke),
     notes: Object.fromEntries(notes.map((n, i) => [`n${i}`, n])),
   });
   let friends = [
-    make("Maya", 4, 1, [note("Starts the new job on the 10th. Ask how week one went.", 4)], ["Work"]),
-    make("Tom", 74, 12, [note("Training for a half marathon", 12), note("Allergic to walnuts", 200)], ["School", "Running"]),
-    make("נועה", 23, 23, [note("עוברת דירה בחודש הבא", 23)], ["משפחה"]),
-    make("Priya", 410, 33, [note("Lent her the blue tent", 410)], ["School"]),
+    make("Maya", 4, 1, [note("Starts the new job on the 10th. Ask how week one went.", 4)], ["Work"], 14, 7),
+    make("Tom", 74, 12, [note("Training for a half marathon", 12), note("Allergic to walnuts", 200)], ["School", "Running"], 60, 7),
+    make("נועה", 23, 23, [note("עוברת דירה בחודש הבא", 23)], ["משפחה"], 30, 14),
+    make("Priya", 410, 33, [note("Lent her the blue tent", 410)], ["School"], 365, 30),
     make("Daniel", 9, 0, [], ["Work", "Running"]),
   ];
   let emit = () => {};

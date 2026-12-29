@@ -11,9 +11,17 @@ function el(tag, props = {}, ...children) {
 const isDemo = new URLSearchParams(location.search).has("demo");
 const TICKS = [[0, "Today"], [7, "Week"], [30, "Month"], [90, "3 mo"], [365, "Year+"]];
 const KINDS = {
-  lastMet: { cls: "met", label: "Met", button: "Met today" },
-  lastSpoke: { cls: "spoke", label: "Spoke", button: "Spoke today" },
+  lastMet: { cls: "met", label: "Met", button: "Met today", goal: "meetEvery" },
+  lastSpoke: { cls: "spoke", label: "Spoke", button: "Spoke today", goal: "talkEvery" },
 };
+
+const GOALS = [
+  [1, "every day"], [3, "every 3 days"], [7, "every week"], [14, "every 2 weeks"], [21, "every 3 weeks"],
+  [30, "every month"], [60, "every 2 months"], [90, "every 3 months"], [180, "every 6 months"], [365, "every year"],
+];
+
+const FLAG_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+  <path d="M5 22V3h14l-4 5.5 4 5.5H5" fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const PIN_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
   <path d="M8 3h8l-1 7 3 4H6l3-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
@@ -30,6 +38,15 @@ let editingNote = null;  // note being edited in the sheet
 let stopWatching = null;
 const activeTags = new Set(); // tags the list is filtered by
 const rows = new Map();
+
+/* ---------- Choices remembered on this device ---------- */
+
+function remember(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* storage is off: applies until reload */ }
+}
+function recall(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
 
 /* ---------- Saving ---------- */
 
@@ -68,16 +85,20 @@ function makeRow(id) {
   for (const [field, kind] of Object.entries(KINDS)) {
     const mark = el("i", { className: `mark ${kind.cls}` });
     const when = el("p", { className: "when" });
+    const flag = el("span", { className: "flag" });
+    flag.innerHTML = FLAG_ICON;
+    const over = el("span", { className: "over" });
+    flag.append(over);
     const button = el("button", { onclick: () => logToday(id, field) }, el("span", { textContent: kind.button }));
     track.append(mark);
     contacts.append(
       el("div", { className: `contact ${kind.cls}` },
         el("div", {},
-          el("p", { className: "label" }, el("i", { className: "key" }), kind.label),
+          el("p", { className: "label" }, el("i", { className: "key" }), kind.label, flag),
           when),
         button),
     );
-    parts[field] = { mark, when, button };
+    parts[field] = { mark, when, button, flag, over };
   }
   const node = el("li", { className: "friend" }, el("div", {}, el("div", { className: "who" }, open, pin), tags), el("div", {}, track, contacts));
   return { node, name, note, pin, tags, track, parts };
@@ -95,7 +116,7 @@ function fillRow(row, f) {
   row.note.hidden = !latest;
   row.tags.replaceChildren(...f.tags.map((t) => el("li", { dir: "auto", textContent: t })));
   row.track.classList.toggle("together", !!f.lastMet && f.lastMet === f.lastSpoke);
-  for (const [field, { mark, when, button }] of Object.entries(row.parts)) {
+  for (const [field, { mark, when, button, flag, over }] of Object.entries(row.parts)) {
     const day = f[field];
     mark.hidden = !day;
     if (day) mark.style.left = `${drift(daysSince(day)) * 100}%`;
@@ -104,9 +125,32 @@ function fillRow(row, f) {
     when.classList.toggle("none", !day);
     button.ariaLabel = `${KINDS[field].button}: ${f.name}`;
     button.disabled = false;
+    const goal = goalOf(f, field);
+    const isOver = !!goal && goal.ratio > 1;
+    flag.hidden = !isOver;
+    flag.title = goal ? `Goal: ${goal.label}` : "";
+    over.textContent = isOver ? goal.status : "";
+    when.parentElement.parentElement.classList.toggle("late", isOver);
     button.style.visibility = day === today() ? "hidden" : "";
   }
 }
+
+// How a friend stands against one goal, or null if there is none.
+// ratio is time passed over time allowed: above 1 is past the goal. It makes
+// 2 weeks on a weekly goal count for more than 2 weeks on a yearly one.
+function goalOf(f, field) {
+  const every = f[KINDS[field].goal];
+  if (!every) return null;
+  const label = GOALS.find(([days]) => days === every)?.[1] ?? `every ${every} days`;
+  if (!f[field]) return { label, ratio: Infinity, status: "No date yet" };
+  const left = every - daysSince(f[field]);
+  const n = Math.abs(left);
+  const days = `${n} day${n === 1 ? "" : "s"}`;
+  return { label, ratio: (every - left) / every, status: left < 0 ? `${days} over` : left ? `${days} left` : "Due today" };
+}
+
+// The goal that is furthest along decides; -1 puts friends with no goal last.
+const worstRatio = (f) => Math.max(...Object.keys(KINDS).map((field) => goalOf(f, field)?.ratio ?? -1));
 
 const PLACES = ["top", "normal", "bottom"];
 const placeOf = (f) => (f.pinned ? "top" : f.atBottom ? "bottom" : "normal");
@@ -132,6 +176,10 @@ function visibleFriends() {
       const place = PLACES.indexOf(placeOf(a)) - PLACES.indexOf(placeOf(b));
       if (place) return place;
       if (by === "name") return byName(a, b);
+      if (by === "goal") {
+        const x = worstRatio(a), y = worstRatio(b);
+        return x === y ? byName(a, b) : y - x;
+      }
       // Oldest first; friends with no date yet come before everyone.
       const x = a[by] ?? "", y = b[by] ?? "";
       return x < y ? -1 : x > y ? 1 : byName(a, b);
@@ -227,6 +275,11 @@ function renderSheet(force = false) {
   set($("sheet-name"), f.name);
   set($("sheet-lastMet"), f.lastMet ?? "");
   set($("sheet-lastSpoke"), f.lastSpoke ?? "");
+  for (const [field, { goal }] of Object.entries(KINDS)) {
+    $(`sheet-${goal}`).value = f[goal] ?? "";
+    $(`status-${field}`).textContent = goalOf(f, field)?.status ?? "";
+    $(`status-${field}`).classList.toggle("late", goalOf(f, field)?.ratio > 1);
+  }
   $("place").querySelector(`[value="${placeOf(f)}"]`).checked = true;
   renderTags(f);
   if (!editingNote || !f.notes[editingNote]) {
@@ -331,6 +384,12 @@ for (const field of Object.keys(KINDS)) {
   };
 }
 
+for (const { goal } of Object.values(KINDS)) {
+  const select = $(`sheet-${goal}`);
+  select.append(new Option("No goal", ""), ...GOALS.map(([days, label]) => new Option(label, days)));
+  select.onchange = () => save(store.update(openId, { [goal]: Number(select.value) || null }));
+}
+
 $("note-form").onsubmit = (e) => {
   e.preventDefault();
   const text = $("note-text").value.trim();
@@ -367,18 +426,24 @@ function openAdded() {
   if (!$("sheet").open) openSheet(id);
 }
 $("search").oninput = render;
-$("sort").onchange = render;
+$("sort").onchange = () => {
+  remember("sort", $("sort").value);
+  render();
+};
+{
+  const saved = recall("sort");
+  if ([...$("sort").options].some((o) => o.value === saved)) $("sort").value = saved;
+}
 
 // How to show the time since: "both", "text" or "line". Remembered per device.
 function setView(view) {
   document.body.dataset.view = view;
   $("view").value = view;
-  try { localStorage.setItem("view", view); } catch { /* storage is off: applies until reload */ }
+  remember("view", view);
 }
 $("view").onchange = (e) => setView(e.target.value);
 {
-  let saved;
-  try { saved = localStorage.getItem("view"); } catch { /* storage is off */ }
+  const saved = recall("view");
   setView(["both", "text", "line"].includes(saved) ? saved : "both");
 }
 
