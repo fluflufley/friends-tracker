@@ -90,7 +90,8 @@ function makeRow(id) {
     const over = el("span", { className: "over" });
     flag.append(over);
     const button = el("button", { onclick: () => logToday(id, field) }, el("span", { textContent: kind.button }));
-    track.append(mark);
+    const post = el("i", { className: `goal ${kind.cls}` }); // the goal's flag on the line
+    track.append(post, mark);
     contacts.append(
       el("div", { className: `contact ${kind.cls}` },
         el("div", {},
@@ -98,7 +99,7 @@ function makeRow(id) {
           when),
         button),
     );
-    parts[field] = { mark, when, button, flag, over };
+    parts[field] = { mark, post, when, button, flag, over };
   }
   const node = el("li", { className: "friend" }, el("div", {}, el("div", { className: "who" }, open, pin), tags), el("div", {}, track, contacts));
   return { node, name, note, pin, tags, track, parts };
@@ -116,7 +117,7 @@ function fillRow(row, f) {
   row.note.hidden = !latest;
   row.tags.replaceChildren(...f.tags.map((t) => el("li", { dir: "auto", textContent: t })));
   row.track.classList.toggle("together", !!f.lastMet && f.lastMet === f.lastSpoke);
-  for (const [field, { mark, when, button, flag, over }] of Object.entries(row.parts)) {
+  for (const [field, { mark, post, when, button, flag, over }] of Object.entries(row.parts)) {
     const day = f[field];
     mark.hidden = !day;
     if (day) mark.style.left = `${drift(daysSince(day)) * 100}%`;
@@ -127,6 +128,11 @@ function fillRow(row, f) {
     button.disabled = false;
     const goal = goalOf(f, field);
     const isOver = !!goal && goal.ratio > 1;
+    post.hidden = !goal;
+    if (goal) {
+      post.style.left = `${drift(f[KINDS[field].goal]) * 100}%`;
+      post.title = `${field === "lastMet" ? "Meet" : "Talk"} at least ${goal.label}`;
+    }
     flag.hidden = !isOver;
     flag.title = goal ? `Goal: ${goal.label}` : "";
     over.textContent = isOver ? goal.status : "";

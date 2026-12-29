@@ -101,13 +101,21 @@ header { display: flex; justify-content: space-between; align-items: center; gap
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   margin-top: 0.25rem; color: var(--soft); font-weight: 400; font-size: 0.9375rem; overflow-wrap: anywhere;
 }
-.track { position: relative; height: 1.5rem; margin-inline: 0.625rem; }
-.track::before { content: ""; position: absolute; inset: calc(50% - 1px) -0.625rem auto; height: 2px; background: var(--line); }
-.tick { position: absolute; top: 50%; width: 2px; height: 0.625rem; translate: -50% -50%; background: var(--line); }
-.mark { position: absolute; top: 50%; width: 1.125rem; height: 1.125rem; translate: -50% -50%; transition: left 0.5s ease-out; }
+.track { --y: 1.375rem; position: relative; height: 2rem; margin-inline: 0.625rem; }
+.track::before { content: ""; position: absolute; inset: calc(var(--y) - 1px) -0.625rem auto; height: 2px; background: var(--line); }
+.tick { position: absolute; top: var(--y); width: 2px; height: 0.625rem; translate: -50% -50%; background: var(--line); }
+.mark { position: absolute; top: var(--y); width: 1.125rem; height: 1.125rem; translate: -50% -50%; transition: left 0.5s ease-out; }
 .mark.met, .met .key { background: var(--met); border-radius: 50%; }
 .mark.spoke, .spoke .key { background: var(--spoke); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .mark.spoke { width: 1.25rem; height: 1.25rem; }
+/* A flag planted at each goal. Meeting flies left and talking flies right, so
+   two goals of the same length can share a spot. */
+.goal { position: absolute; top: 0; width: 2px; height: var(--y); translate: -50%; background: var(--flag); transition: left 0.5s ease-out; }
+.goal::after { content: ""; position: absolute; top: 0; width: 0.75rem; height: 0.625rem; background: var(--flag); }
+.goal.met { --flag: var(--met); }
+.goal.spoke { --flag: var(--spoke); }
+.goal.met::after { right: 0; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.goal.spoke::after { left: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
 /* Same day: nudge the marks apart so both stay visible. */
 .together .mark.met { translate: -78% -50%; }
 .together .mark.spoke { translate: -22% -50%; }
@@ -127,6 +135,9 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .flag { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--late); font-weight: 500; white-space: nowrap; }
 .flag svg { flex: none; }
 .late .when { color: var(--late); }
+
+/* The line carries the flags; without it, the late box gets one. */
+body:not([data-view="text"]) .flag svg { display: none; }
 
 /* View: text only, line only, or both (no rules needed). */
 [data-view="text"] :is(.track, .scale) { display: none; }
@@ -221,7 +232,8 @@ dialog h2 { margin: 1.75rem 0 0.5rem; }
   .friend .tags { flex-wrap: nowrap; gap: 0.25rem; margin-top: 0.125rem; }
   .friend .tags li { display: block; min-width: 1.5rem; padding: 0 0.375rem; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .track { height: 1.375rem; }
+  .track { --y: 1.125rem; height: 1.75rem; }
+  .goal::after { width: 0.6875rem; height: 0.5625rem; }
   .mark { width: 1rem; height: 1rem; }
   .mark.spoke { width: 1.125rem; height: 1.125rem; }
   .contacts, [data-view="text"] .contacts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; margin-top: 0.125rem; }
@@ -251,4 +263,4 @@ dialog h2 { margin: 1.75rem 0 0.5rem; }
   .contact { padding-inline: 0.25rem; }
   .contact .when { font-size: 0.875rem; }
 }
-@media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mark, .goal { transition: none; } }
