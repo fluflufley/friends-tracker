@@ -172,6 +172,11 @@ const sortedNotes = (f) => Object.entries(f.notes).sort((a, b) => b[1].created -
 function visibleFriends() {
   const q = $("search").value.trim().toLocaleLowerCase();
   const by = $("sort").value;
+  // Oldest first; those with no date yet come before everyone.
+  const byDate = (field) => (a, b) => {
+    const x = a[field] ?? "", y = b[field] ?? "";
+    return x < y ? -1 : x > y ? 1 : byName(a, b);
+  };
   const byName = (a, b) => a.name.localeCompare(b.name);
   return list.items
     .filter((f) =>
@@ -183,11 +188,9 @@ function visibleFriends() {
       if (by === "name") return byName(a, b);
       if (by === "goal") {
         const x = worstRatio(a), y = worstRatio(b);
-        return x === y ? byName(a, b) : y - x;
+        return x === y ? byDate(list.tieSort)(a, b) : y - x;
       }
-      // Oldest first; friends with no date yet come before everyone.
-      const x = a[by] ?? "", y = b[by] ?? "";
-      return x < y ? -1 : x > y ? 1 : byName(a, b);
+      return byDate(by)(a, b);
     });
 }
 
@@ -458,9 +461,9 @@ function showList(key) {
   $("tag-text").placeholder = list.tagHint;
 
   const byDate = Object.entries(list.kinds).map(([field, { sort }]) => new Option(sort, field));
-  $("sort").replaceChildren(...byDate, new Option(list.goalSort, "goal"), new Option("Name", "name"));
+  $("sort").replaceChildren(new Option(list.goalSort, "goal"), ...byDate, new Option("Name", "name"));
   const saved = recall(sortKey());
-  $("sort").value = [...$("sort").options].some((o) => o.value === saved) ? saved : list.defaultSort;
+  $("sort").value = [...$("sort").options].some((o) => o.value === saved) ? saved : "goal";
 
   // Nothing typed or chosen for one list should affect the other.
   $("add-name").value = $("search").value = "";

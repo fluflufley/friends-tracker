@@ -16,7 +16,7 @@ export const LISTS = {
         goal: "talkEvery", goalLabel: "Talk at least",
       },
     },
-    defaultSort: "lastSpoke",
+    tieSort: "lastSpoke", // orders those with no goal
     goalSort: "Furthest past goal",
     addLabel: "New friend's name",
     addHint: "Friend's name",
@@ -38,7 +38,7 @@ export const LISTS = {
         goal: "engageEvery", goalLabel: "Do it at least",
       },
     },
-    defaultSort: "lastEngaged",
+    tieSort: "lastEngaged",
     goalSort: "Most overdue", // "goal" would be confusing next to life goals
     addLabel: "New goal, hobby or project",
     addHint: "Goal, hobby or project",
