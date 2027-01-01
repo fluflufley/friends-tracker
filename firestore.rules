@@ -9,6 +9,11 @@ service cloud.firestore {
       allow create, update: if isOwner(uid) && validFriend(request.resource.data);
     }
 
+    match /users/{uid}/pursuits/{pursuitId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validPursuit(request.resource.data);
+    }
+
     // Any path not matched above is denied.
 
     function isOwner(uid) {
@@ -16,11 +21,23 @@ service cloud.firestore {
     }
 
     function validFriend(d) {
-      // Extra fields are allowed, so new features don't need new rules.
-      return d.keys().hasAll(['name', 'lastMet', 'lastSpoke', 'notes'])
-        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+      return d.keys().hasAll(['lastMet', 'lastSpoke'])
         && validDay(d.lastMet)
         && validDay(d.lastSpoke)
+        && validItem(d);
+    }
+
+    function validPursuit(d) {
+      return d.keys().hasAll(['lastEngaged'])
+        && validDay(d.lastEngaged)
+        && validItem(d);
+    }
+
+    // What both have in common. Extra fields are allowed, so small new
+    // features don't need new rules.
+    function validItem(d) {
+      return d.keys().hasAll(['name', 'notes'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
         && d.notes is map
         && (!('tags' in d) || (d.tags is list && d.tags.size() <= 20))
         && (!('pinned' in d) || d.pinned is bool)

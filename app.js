@@ -1,4 +1,5 @@
 import { firebaseStore, demoStore, isConfigured } from "./store.js";
+import { LISTS } from "./lists.js";
 import { today, daysSince, ago, longDate, drift } from "./dates.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,11 +11,6 @@ function el(tag, props = {}, ...children) {
 
 const isDemo = new URLSearchParams(location.search).has("demo");
 const TICKS = [[0, "Today"], [7, "Week"], [30, "Month"], [90, "3 mo"], [365, "Year+"]];
-const KINDS = {
-  lastMet: { cls: "met", label: "Met", button: "Met today", goal: "meetEvery" },
-  lastSpoke: { cls: "spoke", label: "Spoke", button: "Spoke today", goal: "talkEvery" },
-};
-
 const GOALS = [
   [1, "every day"], [3, "every 3 days"], [7, "every week"], [14, "every 2 weeks"], [21, "every 3 weeks"],
   [30, "every month"], [60, "every 2 months"], [90, "every 3 months"], [180, "every 6 months"], [365, "every year"],
@@ -31,7 +27,9 @@ const BOTTOM_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden
   <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 let store;
-let friends = [];
+// Each list also holds: items, data (its part of the store), state ("loading", "ready" or "failed") and error.
+for (const l of Object.values(LISTS)) Object.assign(l, { items: [], data: null, state: "loading", error: "" });
+let list = LISTS.friends; // the one on screen
 let openId = null;       // friend shown in the sheet
 let openWhenAdded = null; // new friend whose sheet opens once the store reports them
 let editingNote = null;  // note being edited in the sheet
@@ -69,7 +67,7 @@ function makeRow(id) {
   const pin = el("button", {
     className: "pin",
     onclick() {
-      const f = friends.find((x) => x.id === id);
+      const f = list.items.find((x) => x.id === id);
       setPlace(f, placeOf(f) === "normal" ? "top" : "normal");
     },
   });
@@ -81,8 +79,9 @@ function makeRow(id) {
     track.append(tick);
   }
   const contacts = el("div", { className: "contacts" });
+  contacts.classList.toggle("single", Object.keys(list.kinds).length === 1);
   const parts = {};
-  for (const [field, kind] of Object.entries(KINDS)) {
+  for (const [field, kind] of Object.entries(list.kinds)) {
     const mark = el("i", { className: `mark ${kind.cls}` });
     const when = el("p", { className: "when" });
     const flag = el("span", { className: "flag" });
@@ -124,14 +123,14 @@ function fillRow(row, f) {
     when.textContent = ago(day);
     when.title = day ? longDate(day) : "";
     when.classList.toggle("none", !day);
-    button.ariaLabel = `${KINDS[field].button}: ${f.name}`;
+    button.ariaLabel = `${list.kinds[field].button}: ${f.name}`;
     button.disabled = false;
     const goal = goalOf(f, field);
     const isOver = !!goal && goal.ratio > 1;
     post.hidden = !goal;
     if (goal) {
-      post.style.left = `${drift(f[KINDS[field].goal]) * 100}%`;
-      post.title = `${field === "lastMet" ? "Meet" : "Talk"} at least ${goal.label}`;
+      post.style.left = `${drift(f[list.kinds[field].goal]) * 100}%`;
+      post.title = `${list.kinds[field].goalLabel} ${goal.label}`;
     }
     flag.hidden = !isOver;
     flag.title = goal ? `Goal: ${goal.label}` : "";
@@ -145,7 +144,7 @@ function fillRow(row, f) {
 // ratio is time passed over time allowed: above 1 is past the goal. It makes
 // 2 weeks on a weekly goal count for more than 2 weeks on a yearly one.
 function goalOf(f, field) {
-  const every = f[KINDS[field].goal];
+  const every = f[list.kinds[field].goal];
   if (!every) return null;
   const label = GOALS.find(([days]) => days === every)?.[1] ?? `every ${every} days`;
   if (!f[field]) return { label, ratio: Infinity, status: "No date yet" };
@@ -156,7 +155,7 @@ function goalOf(f, field) {
 }
 
 // The goal that is furthest along decides; -1 puts friends with no goal last.
-const worstRatio = (f) => Math.max(...Object.keys(KINDS).map((field) => goalOf(f, field)?.ratio ?? -1));
+const worstRatio = (f) => Math.max(...Object.keys(list.kinds).map((field) => goalOf(f, field)?.ratio ?? -1));
 
 const PLACES = ["top", "normal", "bottom"];
 const placeOf = (f) => (f.pinned ? "top" : f.atBottom ? "bottom" : "normal");
@@ -165,7 +164,7 @@ function setPlace(f, place) {
   const want = { pinned: place === "top", atBottom: place === "bottom" };
   // Send only what changes.
   const changes = Object.fromEntries(Object.entries(want).filter(([k, v]) => f[k] !== v));
-  if (Object.keys(changes).length) save(store.update(f.id, changes));
+  if (Object.keys(changes).length) save(list.data.update(f.id, changes));
 }
 
 const sortedNotes = (f) => Object.entries(f.notes).sort((a, b) => b[1].created - a[1].created);
@@ -174,7 +173,7 @@ function visibleFriends() {
   const q = $("search").value.trim().toLocaleLowerCase();
   const by = $("sort").value;
   const byName = (a, b) => a.name.localeCompare(b.name);
-  return friends
+  return list.items
     .filter((f) =>
       [...activeTags].every((t) => f.tags.includes(t)) &&
       [f.name, ...f.tags, ...Object.values(f.notes).map((n) => n.text)].some((t) => t.toLocaleLowerCase().includes(q)))
@@ -192,7 +191,7 @@ function visibleFriends() {
     });
 }
 
-const allTags = () => [...new Set(friends.flatMap((f) => f.tags))].sort((a, b) => a.localeCompare(b));
+const allTags = () => [...new Set(list.items.flatMap((f) => f.tags))].sort((a, b) => a.localeCompare(b));
 
 function renderTagFilter() {
   const tags = allTags();
@@ -235,21 +234,18 @@ function render() {
   if (focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
 
   $("scale").hidden = !shown.length;
-  $("empty").hidden = !!shown.length;
-  $("empty").textContent = friends.length
-    ? "No friends match. Try another search or turn off a tag."
-    : "Add your first friend above, then set when you last met and spoke.";
+  $("empty").hidden = !!shown.length || list.state === "failed";
+  $("empty").textContent = list.state === "loading" ? list.loading : list.items.length ? list.noMatch : list.empty;
+  $("list-error").textContent = list.error;
   renderSheet();
 }
 
 function logToday(id, field) {
-  const f = friends.find((x) => x.id === id);
+  const f = list.items.find((x) => x.id === id);
   const before = f[field];
-  save(store.update(id, { [field]: today() }));
-  showToast(
-    `${field === "lastMet" ? "Met" : "Spoke with"} ${f.name} today`,
-    () => save(store.update(id, { [field]: before })),
-  );
+  const { data } = list; // undo must reach this list even after switching screens
+  save(data.update(id, { [field]: today() }));
+  showToast(list.kinds[field].done(f.name), () => save(data.update(id, { [field]: before })));
 }
 
 /* ---------- Friend sheet ---------- */
@@ -260,7 +256,7 @@ function openSheet(id) {
   $("note-text").value = "";
   $("tag-text").value = "";
   $("date-error").textContent = "";
-  $("sheet-lastMet").max = $("sheet-lastSpoke").max = today();
+  for (const field of Object.keys(list.kinds)) $(`sheet-${field}`).max = today();
   renderSheet(true);
   $("sheet").showModal();
   $("sheet").scrollTop = 0;
@@ -269,7 +265,7 @@ function openSheet(id) {
 
 function renderSheet(force = false) {
   if (!openId) return;
-  const f = friends.find((x) => x.id === openId);
+  const f = list.items.find((x) => x.id === openId);
   if (!f) {
     $("sheet").close(); // removed here or on another device
     return;
@@ -279,9 +275,8 @@ function renderSheet(force = false) {
     if (force || document.activeElement !== input) input.value = value;
   };
   set($("sheet-name"), f.name);
-  set($("sheet-lastMet"), f.lastMet ?? "");
-  set($("sheet-lastSpoke"), f.lastSpoke ?? "");
-  for (const [field, { goal }] of Object.entries(KINDS)) {
+  for (const [field, { goal }] of Object.entries(list.kinds)) {
+    set($(`sheet-${field}`), f[field] ?? "");
     $(`sheet-${goal}`).value = f[goal] ?? "";
     $(`status-${field}`).textContent = goalOf(f, field)?.status ?? "";
     $(`status-${field}`).classList.toggle("late", goalOf(f, field)?.ratio > 1);
@@ -294,7 +289,7 @@ function renderSheet(force = false) {
   }
 }
 
-$("place").onchange = (e) => setPlace(friends.find((f) => f.id === openId), e.target.value);
+$("place").onchange = (e) => setPlace(list.items.find((f) => f.id === openId), e.target.value);
 
 function renderTags(f) {
   $("tags").replaceChildren(...f.tags.map((t) =>
@@ -302,7 +297,7 @@ function renderTags(f) {
       el("button", {
         className: "quiet", textContent: "×", ariaLabel: `Remove tag ${t}`,
         onclick() {
-          save(store.update(f.id, { tags: f.tags.filter((x) => x !== t) }));
+          save(list.data.update(f.id, { tags: f.tags.filter((x) => x !== t) }));
           $("tag-text").focus();
         },
       }))));
@@ -313,12 +308,12 @@ $("tag-form").onsubmit = (e) => {
   const typed = $("tag-text").value.trim();
   $("tag-text").value = "";
   if (!typed) return;
-  const f = friends.find((x) => x.id === openId);
+  const f = list.items.find((x) => x.id === openId);
   // Reuse the existing spelling, so "work" and "Work" stay one tag.
   const same = (t) => t.toLocaleLowerCase() === typed.toLocaleLowerCase();
   if (f.tags.some(same)) return;
-  if (f.tags.length >= 20) return showToast("A friend can have up to 20 tags. Remove one first.");
-  save(store.update(f.id, { tags: [...f.tags, allTags().find(same) ?? typed] }));
+  if (f.tags.length >= 20) return showToast("20 tags is the most you can add here. Remove one first.");
+  save(list.data.update(f.id, { tags: [...f.tags, allTags().find(same) ?? typed] }));
 };
 
 function renderNotes(f) {
@@ -339,8 +334,9 @@ function renderNotes(f) {
         el("button", {
           className: "quiet", textContent: "Delete",
           onclick() {
-            save(store.removeNote(f.id, noteId));
-            showToast("Note deleted", () => save(store.saveNote(f.id, noteId, n)));
+            const { data } = list;
+            save(data.removeNote(f.id, noteId));
+            showToast("Note deleted", () => save(data.saveNote(f.id, noteId, n)));
           },
         })));
   }));
@@ -356,7 +352,7 @@ function noteEditor(f, noteId, n) {
         className: "quiet", textContent: "Save note",
         onclick() {
           const text = area.value.trim();
-          if (text && text !== n.text) save(store.saveNote(f.id, noteId, { ...n, text }));
+          if (text && text !== n.text) save(list.data.saveNote(f.id, noteId, { ...n, text }));
           done();
         },
       }),
@@ -376,24 +372,32 @@ $("sheet-close").onclick = () => $("sheet").close();
 
 $("sheet-name").onchange = (e) => {
   const name = e.target.value.trim();
-  if (name) save(store.update(openId, { name }));
-  else e.target.value = friends.find((f) => f.id === openId).name;
+  if (name) save(list.data.update(openId, { name }));
+  else e.target.value = list.items.find((f) => f.id === openId).name;
 };
 
-for (const field of Object.keys(KINDS)) {
-  $(`sheet-${field}`).onchange = (e) => {
-    const input = e.target;
-    input.max = today();
-    const bad = !input.validity.valid;
-    $("date-error").textContent = bad ? "Pick a real date that is not in the future." : "";
-    if (!bad) save(store.update(openId, { [field]: input.value || null }));
-  };
-}
-
-for (const { goal } of Object.values(KINDS)) {
-  const select = $(`sheet-${goal}`);
-  select.append(new Option("No goal", ""), ...GOALS.map(([days, label]) => new Option(label, days)));
-  select.onchange = () => save(store.update(openId, { [goal]: Number(select.value) || null }));
+// The dates and goals in the sheet: one column for each kind on this screen.
+function buildSheetFields() {
+  const kinds = Object.entries(list.kinds);
+  const dates = kinds.map(([field, { cls, date }]) =>
+    el("label", { className: cls }, `${date} `, el("input", {
+      id: `sheet-${field}`, type: "date", min: "1900-01-01",
+      onchange(e) {
+        const input = e.target;
+        input.max = today();
+        const bad = !input.validity.valid;
+        $("date-error").textContent = bad ? "Pick a real date that is not in the future." : "";
+        if (!bad) save(list.data.update(openId, { [field]: input.value || null }));
+      },
+    })));
+  const goals = kinds.map(([, { cls, goal, goalLabel }]) =>
+    el("label", { className: cls }, `${goalLabel} `, el("select", {
+      id: `sheet-${goal}`,
+      onchange: (e) => save(list.data.update(openId, { [goal]: Number(e.target.value) || null })),
+    }, new Option("No goal", ""), ...GOALS.map(([days, label]) => new Option(label, days)))));
+  const statuses = kinds.map(([field]) => el("p", { id: `status-${field}` }));
+  if (kinds.length === 1) statuses.unshift(el("p")); // keeps it under its goal
+  $("fields").replaceChildren(...dates, ...goals, ...statuses);
 }
 
 $("note-form").onsubmit = (e) => {
@@ -402,13 +406,13 @@ $("note-form").onsubmit = (e) => {
   if (!text) return;
   // Letter first: ids are used inside Firestore field paths.
   const noteId = "n" + crypto.randomUUID().replaceAll("-", "");
-  save(store.saveNote(openId, noteId, { text, created: Date.now() }));
+  save(list.data.saveNote(openId, noteId, { text, created: Date.now() }));
   $("note-text").value = "";
 };
 
 $("remove").onclick = () => {
-  const f = friends.find((x) => x.id === openId);
-  if (confirm(`Remove ${f.name} and all their notes? This can't be undone.`)) save(store.remove(f.id));
+  const f = list.items.find((x) => x.id === openId);
+  if (confirm(`Remove ${f.name} and all of the notes? This can't be undone.`)) save(list.data.remove(f.id));
 };
 
 /* ---------- Adding, searching, sorting ---------- */
@@ -419,26 +423,60 @@ $("add-form").onsubmit = (e) => {
   if (!name) return;
   $("add-name").value = "";
   $("search").value = "";
-  activeTags.clear(); // so the new friend is visible
-  const { id, saved } = store.add(name);
+  activeTags.clear(); // so the new one is visible
+  const { id, saved } = list.data.add(name);
   save(saved);
   openWhenAdded = id;
   openAdded();
 };
 function openAdded() {
-  if (!friends.some((f) => f.id === openWhenAdded)) return;
+  if (!list.items.some((f) => f.id === openWhenAdded)) return;
   const id = openWhenAdded;
   openWhenAdded = null;
   if (!$("sheet").open) openSheet(id);
 }
 $("search").oninput = render;
 $("sort").onchange = () => {
-  remember("sort", $("sort").value);
+  remember(sortKey(), $("sort").value);
   render();
 };
-{
-  const saved = recall("sort");
-  if ([...$("sort").options].some((o) => o.value === saved)) $("sort").value = saved;
+const sortKey = () => (list === LISTS.friends ? "sort" : "sort-pursuits");
+
+/* ---------- Switching between friends and pursuits ---------- */
+
+function showList(key) {
+  list = LISTS[key];
+  document.body.dataset.list = key;
+  for (const scheme of ["light", "dark"]) $(`theme-${scheme}`).content = list.themeColor[scheme];
+  for (const tab of $("tabs").children) tab.ariaCurrent = tab.value === key ? "page" : "false";
+
+  $("title").textContent = list.title;
+  $("add-name").ariaLabel = list.addLabel;
+  $("add-name").placeholder = list.addHint;
+  $("add-button").textContent = list.addButton;
+  $("remove").textContent = list.removeButton;
+  $("tag-text").placeholder = list.tagHint;
+
+  const byDate = Object.entries(list.kinds).map(([field, { sort }]) => new Option(sort, field));
+  $("sort").replaceChildren(...byDate, new Option(list.goalSort, "goal"), new Option("Name", "name"));
+  const saved = recall(sortKey());
+  $("sort").value = [...$("sort").options].some((o) => o.value === saved) ? saved : list.defaultSort;
+
+  // Nothing typed or chosen for one list should affect the other.
+  $("add-name").value = $("search").value = "";
+  activeTags.clear();
+  openWhenAdded = null;
+  rows.clear();
+  $("list").replaceChildren();
+  buildSheetFields();
+  render();
+  scrollTo(0, 0);
+}
+for (const tab of $("tabs").children) {
+  tab.onclick = () => {
+    remember("list", tab.value);
+    showList(tab.value);
+  };
 }
 
 // How to show the time since: "both", "text" or "line". Remembered per device.
@@ -507,17 +545,13 @@ function showWelcome(text, { signIn = false, demo = false } = {}) {
 function onUser(user) {
   stopWatching?.();
   stopWatching = null;
+  for (const l of Object.values(LISTS)) Object.assign(l, { items: [], state: "loading", error: "" });
   // Clear the previous person's data from the page.
   if ($("sheet").open) $("sheet").close();
   openId = null;
   openWhenAdded = null;
-  friends = [];
-  activeTags.clear();
-  renderTagFilter();
-  rows.clear();
-  $("list").replaceChildren();
   $("toast").hidden = true;
-  $("list-error").textContent = "";
+  showList(user && recall("list") === "pursuits" ? "pursuits" : "friends");
 
   if (!user) {
     showWelcome("Keep track of when you last met and spoke with each friend, with notes for next time.", { signIn: true });
@@ -525,25 +559,29 @@ function onUser(user) {
   }
   $("welcome").hidden = true;
   $("tracker").hidden = false;
-  $("empty").hidden = false;
-  $("empty").textContent = "Loading your friends…";
-  $("scale").hidden = true;
   $("who").textContent = isDemo ? "Sample data" : user.email;
   $("sign-out").hidden = isDemo;
-  stopWatching = store.watch(
-    (next) => {
-      friends = next.map((f) => ({ ...f, tags: f.tags ?? [], pinned: f.pinned ?? false, atBottom: f.atBottom ?? false }));
-      render();
-      openAdded();
-    },
-    (err) => {
-      console.error(err);
-      $("empty").hidden = true;
-      $("list-error").textContent = err.code === "permission-denied"
-        ? "Firebase refused access. Publish the contents of firestore.rules under Firestore > Rules, then reload."
-        : "Couldn't load your friends. Check your connection, then reload.";
-    },
-  );
+  const stops = Object.entries(LISTS).map(([key, l]) => {
+    l.data = store.lists[key];
+    return l.data.watch(
+      (next) => {
+        l.items = next.map((f) => ({ ...f, tags: f.tags ?? [], pinned: f.pinned ?? false, atBottom: f.atBottom ?? false }));
+        l.state = "ready";
+        if (l !== list) return;
+        render();
+        openAdded();
+      },
+      (err) => {
+        console.error(err);
+        l.state = "failed";
+        l.error = err.code === "permission-denied"
+          ? "Firebase refused access. Publish the contents of firestore.rules under Firestore > Rules, then reload."
+          : l.loadFailed;
+        if (l === list) render();
+      },
+    );
+  });
+  stopWatching = () => stops.forEach((stop) => stop());
 }
 
 $("sign-in").onclick = async () => {

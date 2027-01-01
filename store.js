@@ -1,14 +1,21 @@
-// Where friends are kept. Both stores offer the same methods, so app.js
+// Where everything is kept. Both stores offer the same methods, so app.js
 // does not care whether it is talking to Firebase or to sample data.
+// store.lists.friends and store.lists.pursuits are two separate collections.
 //
-// Friend: { id, name, lastMet, lastSpoke, notes, tags, pinned, atBottom, meetEvery, talkEvery }
-//   lastMet / lastSpoke: "YYYY-MM-DD" or null
+// Friend:  { id, name, notes, tags, pinned, atBottom, lastMet, lastSpoke, meetEvery, talkEvery }
+// Pursuit: { id, name, notes, tags, pinned, atBottom, lastEngaged, engageEvery }
+//   lastMet / lastSpoke / lastEngaged: "YYYY-MM-DD" or null
 //   tags: [string], missing on friends saved before tags existed
 //   pinned, atBottom: true or false, missing until first set; never both true
-//   meetEvery, talkEvery: most days to let pass, or null/missing for no goal
+//   meetEvery, talkEvery, engageEvery: most days to let pass, or null/missing for no goal
 //   notes: { [noteId]: { text, created } }, created in milliseconds
 import { firebaseConfig } from "./firebase-config.js";
 import { shiftDay } from "./dates.js";
+import { LISTS } from "./lists.js";
+
+// One of something for each list: eachList((key) => ...) gives { friends, pursuits }.
+const eachList = (fn) => Object.fromEntries(Object.keys(LISTS).map((key) => [key, fn(key)]));
+const noDates = (key) => Object.fromEntries(Object.keys(LISTS[key].kinds).map((field) => [field, null]));
 
 export const isConfigured = !Object.values(firebaseConfig).includes("PASTE_HERE");
 
@@ -24,13 +31,17 @@ export async function firebaseStore() {
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
 
-  const list = () => F.collection(db, "users", auth.currentUser.uid, "friends");
-  const ref = (id) => F.doc(list(), id);
-
   return {
     onUser: (cb) => A.onAuthStateChanged(auth, cb),
     signIn: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
     signOut: () => A.signOut(auth),
+    lists: eachList((key) => firestoreList(F, () => F.collection(db, "users", auth.currentUser.uid, key), noDates(key))),
+  };
+}
+
+function firestoreList(F, list, dates) {
+  const ref = (id) => F.doc(list(), id);
+  return {
     watch: (cb, onError) =>
       F.onSnapshot(
         list(),
@@ -40,7 +51,7 @@ export async function firebaseStore() {
     // Returns the id at once; `saved` settles when the server confirms.
     add(name) {
       const r = F.doc(list());
-      return { id: r.id, saved: F.setDoc(r, { name, lastMet: null, lastSpoke: null, notes: {}, tags: [] }) };
+      return { id: r.id, saved: F.setDoc(r, { name, ...dates, notes: {}, tags: [] }) };
     },
     update: (id, fields) => F.updateDoc(ref(id), fields),
     remove: (id) => F.deleteDoc(ref(id)),
@@ -49,53 +60,65 @@ export async function firebaseStore() {
   };
 }
 
-// Sample friends held in memory. Reloading the page resets them.
+// Sample data held in memory. Reloading the page resets it.
 export function demoStore() {
-  const note = (text, daysAgo) => ({ text, created: Date.now() - daysAgo * 864e5 });
-  const make = (name, met, spoke, notes = [], tags = [], meetEvery = null, talkEvery = null) => ({
+  const day = (daysAgo) => (daysAgo === null ? null : shiftDay(-daysAgo));
+  const make = (name, fields, notes = []) => ({
     id: crypto.randomUUID(),
     name,
-    tags,
-    meetEvery,
-    talkEvery,
-    lastMet: met === null ? null : shiftDay(-met),
-    lastSpoke: spoke === null ? null : shiftDay(-spoke),
-    notes: Object.fromEntries(notes.map((n, i) => [`n${i}`, n])),
+    tags: [],
+    ...fields,
+    notes: Object.fromEntries(notes.map(([text, daysAgo], i) => [`n${i}`, { text, created: Date.now() - daysAgo * 864e5 }])),
   });
-  let friends = [
-    make("Maya", 4, 1, [note("Starts the new job on the 10th. Ask how week one went.", 4)], ["Work"], 14, 7),
-    make("Tom", 74, 12, [note("Training for a half marathon", 12), note("Allergic to walnuts", 200)], ["School", "Running"], 60, 7),
-    make("נועה", 23, 23, [note("עוברת דירה בחודש הבא", 23)], ["משפחה"], 30, 14),
-    make("Priya", 410, 33, [note("Lent her the blue tent", 410)], ["School"], 365, 30),
-    make("Daniel", 9, 0, [], ["Work", "Running"]),
-  ];
-  let emit = () => {};
-  const change = (id, fn) => {
-    friends = friends.map((f) => (f.id === id ? fn(structuredClone(f)) : f));
-    emit(friends);
-    return Promise.resolve();
+  const friend = (name, met, spoke, tags, meetEvery, talkEvery, ...notes) =>
+    make(name, { lastMet: day(met), lastSpoke: day(spoke), tags, meetEvery, talkEvery }, notes);
+  const pursuit = (name, engaged, tags, engageEvery, ...notes) =>
+    make(name, { lastEngaged: day(engaged), tags, engageEvery }, notes);
+
+  const samples = {
+    friends: [
+      friend("Maya", 4, 1, ["Work"], 14, 7, ["Starts the new job on the 10th. Ask how week one went.", 4]),
+      friend("Tom", 74, 12, ["School", "Running"], 60, 7, ["Training for a half marathon", 12], ["Allergic to walnuts", 200]),
+      friend("נועה", 23, 23, ["משפחה"], 30, 14, ["עוברת דירה בחודש הבא", 23]),
+      friend("Priya", 410, 33, ["School"], 365, 30, ["Lent her the blue tent", 410]),
+      friend("Daniel", 9, 0, ["Work", "Running"], null, null),
+    ],
+    pursuits: [
+      pursuit("Guitar", 11, ["Hobby"], 7, ["Stuck on the bridge, slow it down", 11]),
+      pursuit("Learn Italian", 2, ["Life goal"], 3, ["Finished unit 6", 2]),
+      pursuit("Build a bookshelf", 40, ["Project"], 30, ["Needs 4 more boards and wood glue", 40]),
+      pursuit("Pottery", 95, ["Hobby"], null),
+      pursuit("Run a marathon", 0, ["Life goal", "Fitness"], 3),
+    ],
   };
   return {
     onUser: (cb) => cb({ email: "" }),
     signOut: async () => {},
+    lists: eachList((key) => memoryList(samples[key], (name) => make(name, noDates(key)))),
+  };
+}
+
+function memoryList(items, blank) {
+  let emit = () => {};
+  const set = (next) => {
+    items = next;
+    emit(items);
+    return Promise.resolve();
+  };
+  const change = (id, fn) => set(items.map((x) => (x.id === id ? fn(structuredClone(x)) : x)));
+  return {
     watch(cb) {
       emit = cb;
-      cb(friends);
+      cb(items);
       return () => {};
     },
     add(name) {
-      const f = make(name, null, null);
-      friends = [...friends, f];
-      emit(friends);
-      return { id: f.id, saved: Promise.resolve() };
+      const item = blank(name);
+      return { id: item.id, saved: set([...items, item]) };
     },
-    update: (id, fields) => change(id, (f) => ({ ...f, ...fields })),
-    remove(id) {
-      friends = friends.filter((f) => f.id !== id);
-      emit(friends);
-      return Promise.resolve();
-    },
-    saveNote: (id, noteId, n) => change(id, (f) => ((f.notes[noteId] = n), f)),
-    removeNote: (id, noteId) => change(id, (f) => (delete f.notes[noteId], f)),
+    update: (id, fields) => change(id, (x) => ({ ...x, ...fields })),
+    remove: (id) => set(items.filter((x) => x.id !== id)),
+    saveNote: (id, noteId, n) => change(id, (x) => ((x.notes[noteId] = n), x)),
+    removeNote: (id, noteId) => change(id, (x) => (delete x.notes[noteId], x)),
   };
 }

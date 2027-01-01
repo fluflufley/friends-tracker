@@ -1,6 +1,6 @@
 # Friend tracker
 
-See how long it has been since you last met and last spoke with each friend, tag them, and keep notes about them. It is a static site: no build step, no server. GitHub Pages hosts it, Firebase handles Google sign-in and the database.
+See how long it has been since you last met and last spoke with each friend, tag them, and keep notes about them. A second screen, Pursuits, does the same for life goals, hobbies and projects. It is a static site: no build step, no server. GitHub Pages hosts it, Firebase handles Google sign-in and the database.
 
 ## Set up Firebase
 
@@ -48,6 +48,7 @@ Browsers won't load the app by double-clicking `index.html`. In this folder, run
 | --- | --- |
 | `index.html`, `styles.css` | The page and its look |
 | `app.js` | List, friend panel, sign-in screen |
+| `lists.js` | What differs between the two screens, mostly wording |
 | `store.js` | Reading and writing Firebase, plus the sample data |
 | `dates.js` | "3 weeks ago" and positions on the line |
 | `sw.js` | Makes sure the newest version loads |

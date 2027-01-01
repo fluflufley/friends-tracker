@@ -9,12 +9,23 @@
   --spoke: light-dark(#1f62d6, #86b6ff);
   --late: light-dark(#a34700, #ffb35c);
   --late-bg: light-dark(#fff0dc, #4a3526);
+  --accent: var(--spoke);
   --edge: 1.5rem;
+}
+[data-list="pursuits"] {
+  --page: light-dark(#dcf0e5, #0e2a20);
+  --sheet: light-dark(#ffffff, #163d2f);
+  --ink: light-dark(#0f3d2c, #e8fbf1);
+  --soft: light-dark(#466a5b, #a2cbb8);
+  --line: light-dark(#b3d6c4, #2f5f4c);
+  --engaged: light-dark(#7b3fc9, #cba6ff);
+  --accent: var(--engaged);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   background: var(--page);
   color: var(--ink);
   font: 400 1rem/1.5 Rubik, system-ui, sans-serif;
@@ -49,7 +60,7 @@ input, select, textarea {
 }
 textarea { width: 100%; resize: vertical; display: block; }
 ::placeholder { color: var(--soft); opacity: 1; }
-:focus-visible { outline: 3px solid var(--spoke); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .error { color: var(--met); font-weight: 500; }
 .error:empty { display: none; }
 
@@ -62,6 +73,12 @@ textarea { width: 100%; resize: vertical; display: block; }
 /* Tracker */
 #tracker { max-width: 62rem; margin: 0 auto; padding: 2rem var(--edge) 7rem; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+/* The tabs double as the title, except on phones, where they sit at the bottom. */
+#title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#tabs { display: flex; gap: 1.5rem; }
+#tabs button { padding: 0; border: 0; background: none; color: var(--soft); font-size: 2.25rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+#tabs button:hover { color: var(--ink); }
+#tabs button[aria-current="page"] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 8px; }
 .account { display: flex; align-items: center; gap: 0.25rem; min-width: 0; color: var(--soft); font-size: 0.9375rem; }
 .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account button, .account select { flex: none; }
@@ -108,14 +125,16 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .mark.met, .met .key { background: var(--met); border-radius: 50%; }
 .mark.spoke, .spoke .key { background: var(--spoke); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .mark.spoke { width: 1.25rem; height: 1.25rem; }
+.mark.engaged, .engaged .key { background: var(--engaged); border-radius: 0.1875rem; }
 /* A flag planted at each goal. Meeting flies left and talking flies right, so
    two goals of the same length can share a spot. */
 .goal { position: absolute; top: 0; width: 2px; height: var(--y); translate: -50%; background: var(--flag); transition: left 0.5s ease-out; }
 .goal::after { content: ""; position: absolute; top: 0; width: 0.75rem; height: 0.625rem; background: var(--flag); }
 .goal.met { --flag: var(--met); }
 .goal.spoke { --flag: var(--spoke); }
+.goal.engaged { --flag: var(--engaged); }
 .goal.met::after { right: 0; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
-.goal.spoke::after { left: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+.goal:is(.spoke, .engaged)::after { left: 0; clip-path: polygon(0 0, 0 100%, 100% 50%); }
 /* Same day: nudge the marks apart so both stay visible. */
 .together .mark.met { translate: -78% -50%; }
 .together .mark.spoke { translate: -22% -50%; }
@@ -130,6 +149,8 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .contact button { padding-inline: 0.75rem; font-size: 0.9375rem; }
 .met button { color: var(--met); }
 .spoke button { color: var(--spoke); }
+.engaged button { color: var(--engaged); }
+.contacts.single { grid-template-columns: minmax(0, 1fr); }
 
 /* Past the goal set for this friend. */
 .flag { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--late); font-weight: 500; white-space: nowrap; }
@@ -176,15 +197,15 @@ dialog::backdrop { background: rgb(20 26 61 / 0.55); }
 .dates label { font-weight: 500; }
 .dates .met { color: var(--met); }
 .dates .spoke { color: var(--spoke); }
+.dates .engaged { color: var(--engaged); }
 .dates input { width: 100%; color: var(--ink); font-weight: 400; margin-top: 0.25rem; }
-.dates.goals { margin: 0.75rem 0 0; row-gap: 0.25rem; }
 .dates select { width: 100%; margin-top: 0.25rem; color: var(--ink); font-weight: 400; }
-.goals p { min-height: 1.5rem; color: var(--soft); font-size: 0.9375rem; }
-.goals p.late { color: var(--late); font-weight: 500; }
+.dates p { min-height: 1.5rem; margin-top: -0.5rem; color: var(--soft); font-size: 0.9375rem; }
+.dates p.late { color: var(--late); font-weight: 500; }
 #place { display: flex; flex-wrap: wrap; column-gap: 1.25rem; margin: 1.5rem 0 0; padding: 0; border: 0; }
 #place legend { padding: 0; font-size: 1.125rem; font-weight: 500; }
 #place label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
-#place input { min-height: 0; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; accent-color: var(--spoke); }
+#place input { min-height: 0; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; accent-color: var(--accent); }
 dialog h2 { margin: 1.75rem 0 0.5rem; }
 #note-form button { margin-top: 0.5rem; }
 #notes { margin: 1rem 0 2rem; }
@@ -209,7 +230,15 @@ dialog h2 { margin: 1.75rem 0 0.5rem; }
   input, select, textarea { font-size: 16px; padding-block: 0.25rem; }
   #tracker { padding-top: 1rem; }
   header { margin-bottom: 0.75rem; }
-  header h1 { font-size: 1.75rem; }
+  #title { position: static; width: auto; height: auto; clip-path: none; font-size: 1.75rem; }
+  #tracker { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+  #tabs {
+    position: fixed; inset: auto 0 0; z-index: 1; gap: 0; padding: 0.375rem var(--edge) calc(0.375rem + env(safe-area-inset-bottom));
+    background: var(--sheet); border-top: 1.5px solid var(--line);
+  }
+  #tabs button { flex: 1; min-height: 3.25rem; border-radius: 0.5rem; font-size: 1.125rem; font-weight: 500; letter-spacing: 0; }
+  #tabs button[aria-current="page"] { background: var(--page); text-decoration: none; font-weight: 700; }
+  body > #toast { bottom: calc(5rem + env(safe-area-inset-bottom)); }
   #who { display: none; }
   .tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-bottom: 0.75rem; }
   #add-form input, #search { flex: 1; width: 0; }
@@ -222,6 +251,8 @@ dialog h2 { margin: 1.75rem 0 0.5rem; }
   .scale > div { height: 1.5rem; }
   .friend { padding-block: 0.5rem; align-items: center; }
   .open strong { font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Pursuits have longer names than people, so those get two lines. */
+  [data-list="pursuits"] .open strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 1.125rem; line-height: 1.2; }
   .open span { display: none; }
   .who { align-items: center; gap: 0.25rem; }
   .who .open { flex: 0 1 auto; width: auto; min-width: 0; }
@@ -248,10 +279,15 @@ dialog h2 { margin: 1.75rem 0 0.5rem; }
   .over { display: none; }
   .flag { margin-inline-start: auto; }
   .flag svg { width: 0.75rem; height: 0.75rem; }
+  /* One kind only: label and time share a line. */
+  .contacts.single, [data-view="text"] .contacts.single { grid-template-columns: minmax(0, 1fr); }
+  .single .contact { min-height: 1.875rem; }
+  .single .contact > div { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .single .label { flex: none; }
   .contact button { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border-radius: 0.375rem; }
   .contact button span { display: none; }
 
-  dialog { padding: 1rem; }
+  dialog { padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
   .sheet-name { font-size: 1.375rem; }
   #place { margin-top: 1rem; }
   dialog h2 { margin-top: 1.125rem; }
