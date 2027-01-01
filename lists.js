@@ -1,5 +1,5 @@
 // The two screens. They share all their code; only what is here differs.
-// To change a word such as "Engaged", change it here. Keep the field names
+// To change a word such as "Last time", change it here. Keep the field names
 // (lastMet, lastEngaged, meetEvery...), since saved data uses them.
 export const LISTS = {
   friends: {
@@ -33,9 +33,9 @@ export const LISTS = {
     title: "Pursuits",
     kinds: {
       lastEngaged: {
-        cls: "engaged", label: "Engaged", button: "Engaged today", date: "Last engaged", sort: "Longest since engaged",
-        done: (name) => `Engaged with ${name} today`,
-        goal: "engageEvery", goalLabel: "Engage at least",
+        cls: "engaged", label: "Last time", button: "Did it today", date: "Last time", sort: "Longest ago",
+        done: (name) => `Logged ${name} for today`,
+        goal: "engageEvery", goalLabel: "Do it at least",
       },
     },
     defaultSort: "lastEngaged",
@@ -47,8 +47,8 @@ export const LISTS = {
     tagHint: "Hobby, project, fitness",
     loading: "Loading your pursuits…",
     loadFailed: "Couldn't load your pursuits. Check your connection, then reload.",
-    empty: "Add a life goal, hobby or project above, then set when you last engaged with it.",
+    empty: "Add a life goal, hobby or project above, then set the last time you did it.",
     noMatch: "No pursuits match. Try another search or turn off a tag.",
-    themeColor: { light: "#dcf0e5", dark: "#0e2a20" },
+    themeColor: { light: "#e8f1eb", dark: "#18261f" },
   },
 };

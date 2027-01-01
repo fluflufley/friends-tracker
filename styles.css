@@ -13,12 +13,12 @@
   --edge: 1.5rem;
 }
 [data-list="pursuits"] {
-  --page: light-dark(#dcf0e5, #0e2a20);
-  --sheet: light-dark(#ffffff, #163d2f);
-  --ink: light-dark(#0f3d2c, #e8fbf1);
-  --soft: light-dark(#466a5b, #a2cbb8);
-  --line: light-dark(#b3d6c4, #2f5f4c);
-  --engaged: light-dark(#7b3fc9, #cba6ff);
+  --page: light-dark(#e8f1eb, #18261f);
+  --sheet: light-dark(#ffffff, #24382f);
+  --ink: light-dark(#2b4a3d, #e7f1eb);
+  --soft: light-dark(#566e62, #a9bfb4);
+  --line: light-dark(#c8d9cf, #41594d);
+  --engaged: light-dark(#7753b5, #c7b0ee);
   --accent: var(--engaged);
 }
 * { box-sizing: border-box; }
